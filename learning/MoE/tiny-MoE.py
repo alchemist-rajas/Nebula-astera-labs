@@ -348,9 +348,18 @@ def run_demo(save_json: str = None, save_png: str = None, num_tokens: int = 20):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run tiny-MoE demo and optionally save outputs")
-    parser.add_argument('--json', '-j', dest='json', help='Path to save results as JSON')
-    parser.add_argument('--png', dest='png', help='Path to save activation plot (PNG)')
+    parser.add_argument('--json', '-j', dest='json', help='Path to save results as JSON (default: ./results/results.json next to the script)')
+    parser.add_argument('--png', dest='png', help='Path to save activation plot (PNG) (default: ./results/activations.png next to the script)')
     parser.add_argument('--num-tokens', dest='num_tokens', type=int, default=20, help='Number of synthetic tokens to process')
     args = parser.parse_args()
+
+    # Default to a `results` folder next to this script when the user doesn't provide paths.
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    default_dir = os.path.join(script_dir, 'results')
+
+    if args.json is None:
+        args.json = os.path.join(default_dir, 'results.json')
+    if args.png is None:
+        args.png = os.path.join(default_dir, 'activations.png')
 
     run_demo(save_json=args.json, save_png=args.png, num_tokens=args.num_tokens)
