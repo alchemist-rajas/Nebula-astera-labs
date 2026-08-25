@@ -1,0 +1,74 @@
+00:00:02 - 00:01:14
+[Music] hello everyone my name is yon and I'm a PhD student at Columbia University so today I'm going to talk about our work on managing memory tier with cxl in virtualized environment this is a collaboration between academic Institute and Industry including Microsoft Asher and Intel as the background of this work we show that CPU cores core counts are scaling faster than memory capacity cxl enables second tier memory to facilitate core scaling however sexo add latency that hurt performance if not
+
+00:00:52 - 00:01:58
+mitigated software tearing helped to some extent but it's not well suited for public Cloud to address this problem in this work we introduced Intel flat memory mode the first Hardware managed memory taring for cxl however it still has limitation that theg grade workload we then introduce MST strata a lightweight memory allocator for har tearing to mitigate outliers combining mam Strata with Intel flat memory mod reduces slowdown to close to or lower than 5% versus unattainable one tier memory let me motivate our work by
+
+00:01:26 - 00:02:43
+showing how the CPU core count changes over time as we can can see in this graph CPU core counts are increasing exponentially however on the other hand if we look at the amount of memory capacity per core it is decreasing over time because core count are scaling faster than memory capacity one promising solution to this problem is compute express link or cxl traditionally memory module are attached to the CPU through a wide parallel protocol called DDR however as a parallel protocol DDR struggle to scale to a larger capacity
+
+00:02:08 - 00:03:27
+with limited number of pins in contrast cxl links allow memory module to be attached behind cxl memory controllers as a serial protocol cxl can scale memory capacity easier with fewer pins the cxl attached memory can be accessed also using low story instructions however because because cxl is a Serial protocol it has higher access latency in practice cxl latency is usually two times higher than local memory latency in our experiments such high latencies slow down popular Cloud workloads by up to
+
+00:02:47 - 00:03:55
+62% therefore to minimize slowdown we need to place the frequently accessed data in local memory while living the code data in cxl memory such data placement is called memory theory in generous purpose Cloud workload are usually virtualized to deploy memory teing solution with cxl in such virtualized environments has several requirements first we need to ensure minimal slowdown compared to only using local memory this is especially challenging in Cloud environment where multiple meral machine run on the same
+
+00:03:21 - 00:04:36
+host second memory tearing should have low CPU overhead low CPU overhead ensures that most CPU cycle can be used to run customer V M third virtualized environment usually use larger page size such as 2 megab or 1 GB to reduce the cost of two-dimensional page table walk therefore memory tearing approach should also be compatible with huge Pages most prior work on memory teing focus on using software to manage data placement there are many exciting work such as ham DPP and mtis however as I will show later since
+
+00:03:59 - 00:05:16
+there are not designed for cloud they can poly satisfy Cloud requirement for example they have high tell slowdown has high CPU overheads and it's not huge page friendly in this talk I will first introduce Intel flat memory mode a hardware managed memory tearing solution for cxl although it still has high tail slowdown it has zero CPU overhead and is huge paate friendly finally I will also int introduce mam strata a lightweight memory allocator for Hardware tearing and the hypervisor I will show that combining
+
+00:04:37 - 00:05:54
+Hardware tearing with M strata satisfy all Cloud requirements let me provide some background on software intering first software manage memory tearing use the hypervisor or the OS to identify the popular pages and decide page placement with software teing the host physical address space is divided into two parts the local memory and the cxl memory the diagram below shows the gas physical address space of 1 VM the hypervisor map different gas physical pages to either local memory or cxl memory depend on their
+
+00:05:16 - 00:06:22
+popularity the mapping between the gas physical address space and the host physical address space is defined in the gas to host page table which is also known as EPT for Intel CPU the page table is managed by the hyperv however we find that software teing cannot meet the need of virtualized environment the first issue is the high CPU overhead since the software is usually not involved in memory accesses software teing need to rely on some Hardware feature to track memory accesses in order to decide which page
+
+00:05:50 - 00:07:05
+is more popular one option is to use instruction sampling such as paps or IBS however they are disabled in Cloud due to privacy concern the other option is to scan the access bit in page table however in order to acquire accurate information frequent page table scan are required which incur High CPU overhead the second issue is is the huge page penalty although larger page size reduce DLB cost in virtualized environments they negatively affect software touring for example this graph shows a page
+
+00:06:28 - 00:07:43
+table entry that corresponds to a 2 megabyte region as shown in previous work in our experiments it is likely that this 2 megab region has both hot data and cold data with software teing it can only be mapped to cxl memory or to local memory there's no way to only place the hot data in local memory while living the code data in cxl without splitting the page therefore although larger Pages lead to lower tlb cost they cost the data placement to be more coer with software theing to solve this problem our first
+
+00:07:06 - 00:08:15
+contribution is introducing Intel flat memory mode it is the first Hardware manage cach line granular memory tearing for cxl the data placement is managed by the CPU memory controller which means it has zero CPU overhead and is huge page friendly it is going to be available in Intel zon 6 processor which is also known as Granite Rapids in int flat memory mode the local memory is treated as a direct map exclusive cache of cxl memory exclusive means that the cach line is either cached in local memory or 6on memory but
+
+00:07:41 - 00:08:56
+not both the capacity between local memory and sixl memory should be one to1 which is n gab in this graph the total amount of physical memory exposed to the software is than 2 N gab since the local memory is a direct map cache given cach line in the physical memory address space um cach line a in this graph can only be cached at one location in local memory as the capacity ratio between local and the physical memory is 1 to2 there will be another cach line cach line B in this graph that is mapped to
+
+00:08:18 - 00:09:29
+the same location in local memory as cach line a only one of them can be placed in local memory the other one will be stored in the sixl memory the data placement is managed by the CPU memory controller depending on which line has been accessed most recently next let me show how a local memory Miss is handled in Intel flat memory mode as shown in this graph cach line a is now stored in the local memory assume that now we have a mean memory access on cach line B for example um an LS Miss on cach line
+
+00:08:53 - 00:10:06
+B the memory controller will first read the local memory to check if cach line B is there in this case um it will find that this is a miss the memory controller will then read from cxr memory to GA the data of cach line B after fashing the data of cach line B the memory controller will serve the data to the core that request cach line B and at the same time it will swap cach line A and B between local memory and cxl memory so that now cashline B is stored in local memory because it has been accessed most recently
+
+00:09:30 - 00:10:35
+however we find that Hardware tearing alone still has limitations the first challenge is that although Hardware tearing is trying to place the most frequently accessed data in local memory some work close do have heavy local memory misses and high slowdown we measure the Slowdown of both Hardware tearing and software tearing using popular Cloud workload for software teering we use TPP the state of the art system from meta this graph shows the CDF of the Slowdown compared to only using local memory the xaxis is
+
+00:10:02 - 00:11:23
+the Slowdown and y- AIS is the CDF where higher is better when comparing to TPP har tearing significantly reduced slowdown however if you look at the towel there are still 26% of workload which has more than 5% slowdown we call the workload that have more than 5% slowdown as the outliers those outlier has um cach unfriendly memory access pattern and are sensitive to memory latency another challenge is that Hardware teering provide no performance isolation across VMS for example let's say we have two VM vm1 and vm2 it is
+
+00:10:43 - 00:11:51
+likely that they are mapped to a common local memory range in this case they will compete for the local memory depending on which VM is more memory intensive we find that this local memory contention across VM can cause more than 50% slow down to mitigate the performance degradation of outliers we can increase the amount of local memory by adding dedicated local memory beside the hardware tiered memory the dedicated local memory is directly exposed to the host physical address space and the data
+
+00:11:17 - 00:12:35
+there always stay in local memory however in virtualized environment one question is how to allocate this dedicated local memory across different VM we introduced M strata it is a lightweight memory allocator in the hypervisor for Hardware teering it can dynamically allocate dedicated memory to eliminate outliers also it provides performance isolation between VM using page cering combining mam Strata with Hardware tearing reduce the Slowdown from 34% to close through or lower than 5% across all the
+
+00:11:56 - 00:13:01
+workload let me show how mstr allocate dedicated local memory across VM dynamically so on the hardware side hardare T memory and dedicated local memory are exposed at two separate range in the host physical address space let's say we have three VM running on the host each with a fixed percentage of Hardware tier pages and dedicated local memory Pages different VM could have different slowdown because they run different workload for example vm1 could have 2% slowdown vm2 could have no slowdown at
+
+00:12:28 - 00:13:41
+all but M3 could have 15% slowdown in order to mitigate the performance of the outlier mstr will first need to identify the outlier VM after identifying the outlier VM it can give it more dedicated local memory however identifying the outlier VM in hypervisor is challenging because hypervisor is usually unaware of the workload that run inside VM you might think that maybe we can use M ratio as a proxy for the Slowdown however the problem is that haror tearing only provide a systemwide aggregated local
+
+00:13:05 - 00:14:14
+memory Mis rate it doesn't report per core or per VMS rate this is because the data placement is managed by the CPU memory controller not by individual cores to this end we build a lightweight prediction model to identify outlier using lowlevel performance metrics the key thing here is that we can use some peror performance events that correlate well with Miss racial for example the L3 Miss latency you can check the paper uh for more details after identifying the outlier VM mstr will invoke the dynamic page
+
+00:13:40 - 00:14:56
+allocator to give the outlier VM more dedicated pages and at the same time moving its Hardware tier pages to out VM after getting more dedicated local memory the outlier V VM can then recover from the high slowdown in the evaluation we use use a pre-production Intel xon 6 processor and real XL card from estera Labs we evaluate how rering and mam strata use 115 work popular cloud workloads from different categories to see if mamr can eliminate outlier with sample workflow for representative asure workflow
+
+00:14:19 - 00:15:28
+composition also in our setting VM continuously arve in departure representing a realistic cloud in scenario this graph Compares Hardware tearing with and without M strata in one experiment the xaxis shows the slow uh the workflow we use in this experiment and y- axis shows the Slowdown compared to only using local memory lower is better in the y- axis the Red Bar represent the Slowdown of Hardware tearing without using mam Strada as we can see although many workflow do not have significant slowdown though are
+
+00:14:53 - 00:15:53
+some outlier with up to 34% slowdown the blue bar repres repres The Slowdown of Harware teing with mamada as showing in this graph mstr is able to reduce the Slowdown of all outlier workloads including the most significant one in summary mamata mitigate outlier with low CPU overhead you can check the paper for details and also more experiments with it thank you

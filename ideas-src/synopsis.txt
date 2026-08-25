@@ -1,0 +1,24 @@
+CXL-Based Memory Optimization for MoE Models — Project Synopsis
+
+Name: Rajas Katole (2nd Year EE, IIT Bombay) Track: Software — CXL-Based Memory Optimization for MoE Models, Nebula@IIT-Bombay Design Challenge
+
+Problem Statement
+
+As AI models scale from dense Transformer architectures to MoE models, GPU memory capacity is becoming a key bottleneck. HBM offers high bandwidth but limited capacity, while CXL enables memory expansion and pooling at higher latency. MoE models make this workable because their access pattern is skewed — only a few "hot" experts are activated per token out of a much larger "cold" pool — mirroring the hot/cold memory tiering problem already solved for CXL in cloud/VM environments (e.g. Intel Flat Memory Mode, TPP, MSTRATA). My focus is on using this skew to place experts intelligently across an HBM+CXL memory hierarchy.
+
+What I Will Deliver
+Workload profiler: A script analyzing an open-source MoE model (e.g. a small Mixtral/Switch-Transformer config) to log expert activation frequency per token, establishing a clear hot/cold expert distribution.
+Two-tier memory simulator: A lightweight simulation (using DRAMSim3, or a Python-level model if gem5/QEMU integration proves too heavy for the timeframe) representing HBM and CXL as two tiers with distinct latency/bandwidth characteristics.
+Placement policy: A frequency-based expert tiering algorithm — keeping frequently activated experts in the HBM tier and cold experts in CXL — benchmarked against a naive HBM-only and CXL-only baseline.
+Results & comparison: Latency/slowdown plots (Pandas/Matplotlib) comparing my tiering policy against the baselines, similar in spirit to the slowdown-CDF evaluations used in prior CXL tiering work.
+Short report: Summary of the approach, results, and what a hardware-accelerated or predictive (logit-lookahead) extension of the policy could look like as future work.
+Stretch Goal (time-permitting)
+
+If time allows, extend the reactive frequency-based policy to a predictive one — using the gating network's logits, available just before expert execution, to prefetch a soon-to-be-needed cold expert into HBM ahead of time, rather than waiting for it to be requested.
+
+Tools & Resources
+Python
+PyTorch (for running/instrumenting the MoE model)
+DRAMSim3 (memory simulation)
+Pandas, Matplotlib
+Open-source Transformer/MoE traces
