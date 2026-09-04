@@ -123,8 +123,7 @@ class MoE:
                 'expert_scores': scores.tolist()
             })
 
-            print(f"Token{i:2d}-> {expert_indices} (scores: {scores.round(3)})")
-
+           
         print(f"\nProcessed {num_tokens} tokens")
         print()
 
@@ -137,10 +136,8 @@ class MoE:
             reverse=True,
         )
 
-        stats = {
-            'total_activations': total_activations,
-            'expert_stats': {}
-        }
+        expert_profile = []
+        cumulative = 0.0
 
         print("\n" + "=" * 53)
         print("Expert Activation Stats")
@@ -148,59 +145,47 @@ class MoE:
         print(f"{'Rank':<7}{'Expert':<9}{'Activations':<14}{'Frequency':<12}{'Cumulative'}")
         print("-" * 53)
 
-        cumulative = 0.0
+
 
         for rank, expert in enumerate(ranked_experts, start=1):
             count = expert.activation_count
-            frequency = (
-                count / total_activations * 100
-                if total_activations > 0 else 0.0
-            )
+            frequency = (count / total_activations) if total_activations > 0 else 0.0
             cumulative += frequency
 
-            if frequency == 0:
-                status = "❌ NEVER USED"
-            elif frequency < 5:
-                status = "⚠️  UNDERUSED"
-            elif frequency > 30:
-                status = "⚠️  OVERUSED"
-            else:
-                status = "✅ BALANCED"
-
-            stats['expert_stats'][expert.expert_id] = {
+            expert_profile.append({
                 'rank': rank,
+                'expert_id': expert.expert_id,
                 'activations': count,
-                'frequency': frequency,
-                'cumulative_frequency': cumulative,
-                'status': status
-            }
+                'frequency': round(frequency, 5),
+                'cumulative_frequency': round(cumulative, 5)
+            })
 
-            freq_str = f"{int(round(frequency)):>2d}%"
-            cum_str = f"{int(round(cumulative)):>2d}%"
-            
+            freq_str = f"{int(round(frequency * 100)):>2d}%"
+            cum_str = f"{int(round(cumulative * 100)):>2d}%"
             print(f"{rank:<7}E{expert.expert_id:<8}{count:<14}{freq_str:<12}{cum_str}")
 
         print("=" * 53)
         print(f"Total activations: {total_activations}")
 
-        frequencies = [
-            s['frequency'] for s in stats['expert_stats'].values()
-        ]
-
-        if len(set(frequencies)) == 1 and frequencies[0] > 0:
+        percentages = [item['frequency'] * 100 for item in expert_profile]
+        if len(set(percentages)) == 1 and percentages[0] > 0:
             print("✅ Perfect load balancing!")
-        elif max(frequencies) - min(frequencies) < 10:
+        elif max(percentages) - min(percentages) < 10:
             print("✅ Good load balancing")
         else:
             print("⚠️  Load imbalance detected - some experts are over/under utilized")
 
         print()
 
-        # Automatically generate the plot right as the table is printed
         if plot_path:
             self.plot_activation_distribution(plot_path)
 
-        return stats
+        return {
+            'total_activations': total_activations,
+            'experts': expert_profile
+        }
+    
+
 
     def save_results_json(self, path: str, stats: Dict = None) -> None:
         """Save the activation log and statistics silently to a JSON file at `path`."""
@@ -220,34 +205,54 @@ class MoE:
             json.dump(payload, f, indent=2)
 
 
-    def plot_activation_distribution(self, path: str) -> None:
-        """Create and save a bar chart (PNG) showing activation counts per expert.
-        The function imports matplotlib locally so plotting is optional.
-        """
+    def plot_activation_distribution(self, path: str, expert_profile: List[Dict] = None) -> None:
+        """Create and save a PNG showing both the activation bar chart and ranked summary table."""
         try:
             import matplotlib.pyplot as plt
         except Exception:
-            print("Plotting requires matplotlib. Install it (pip install matplotlib) to enable plotting.")
+            print("Plotting requires matplotlib. Install it (pip install matplotlib).")
             return
 
         counts = [e.activation_count for e in self.experts]
-        expert_ids = [e.expert_id for e in self.experts]
+        expert_ids = [f"E{e.expert_id}" for e in self.experts]
 
-        plt.figure(figsize=(8, 4))
-        plt.bar(expert_ids, counts, color='C0')
-        plt.xlabel('Expert ID')
-        plt.ylabel('Activation Count')
-        plt.title('Expert Activation Distribution')
+        fig, (ax_bar, ax_table) = plt.subplots(1, 2, figsize=(14, 5), gridspec_kw={'width_ratios': [1.2, 1]})
+
+        # 1. Bar Chart
+        ax_bar.bar(expert_ids, counts, color='steelblue', edgecolor='black', alpha=0.85)
+        ax_bar.set_xlabel('Expert')
+        ax_bar.set_ylabel('Activations')
+        ax_bar.set_title('Expert Activation Distribution')
+        ax_bar.grid(axis='y', linestyle='--', alpha=0.6)
+
+        # 2. Ranked Table
+        ax_table.axis('off')
+        if expert_profile:
+            headers = ["Rank", "Expert", "Activations", "Freq", "Cumulative"]
+            rows = [
+                [
+                    row['rank'],
+                    f"E{row['expert_id']}",
+                    f"{row['activations']:,}",
+                    f"{int(round(row['frequency'] * 100))}%",
+                    f"{int(round(row['cumulative_frequency'] * 100))}%"
+                ]
+                for row in expert_profile
+            ]
+            table = ax_table.table(cellText=rows, colLabels=headers, loc='center', cellLoc='center')
+            table.auto_set_font_size(False)
+            table.set_fontsize(10)
+            table.scale(1.0, 1.4)
+            ax_table.set_title("Ranked Workload Summary", pad=15)
+
         plt.tight_layout()
 
         dirname = os.path.dirname(path)
         if dirname and not os.path.exists(dirname):
             os.makedirs(dirname, exist_ok=True)
 
-        plt.savefig(path)
+        plt.savefig(path, dpi=200)
         plt.close()
-
-        print(f"Saved activation distribution plot to {path}")
 
     def display_routing_patterns(self):
         if not self.activation_log:
@@ -304,6 +309,9 @@ def run_demo(save_json: str = None, save_png: str = None, num_tokens: int = 20):
     # Passing save_png generates the plot immediately while the stats table prints
     stats = moe.get_statistics(plot_path=save_png)
 
+    print(stats["total_activations"])
+    print(stats["experts"][0])
+
     print("\nStep 4: Analyzing routing patterns...")
     moe.display_routing_patterns()
 
@@ -317,7 +325,7 @@ def run_demo(save_json: str = None, save_png: str = None, num_tokens: int = 20):
 
 
 if __name__ == "__main__":
-
+    np.random.seed(42)
     parser = argparse.ArgumentParser(
         description="Run Tiny MoE"
     )
