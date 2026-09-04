@@ -1,0 +1,104 @@
+[
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -DFMT_HEADER_ONLY=1 -Ddramsim3_EXPORTS -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/fmt/include -g -std=c++11 -fPIC -Wall -o CMakeFiles/dramsim3.dir/src/bankstate.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/bankstate.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/bankstate.cc",
+  "output": "CMakeFiles/dramsim3.dir/src/bankstate.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -DFMT_HEADER_ONLY=1 -Ddramsim3_EXPORTS -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/fmt/include -g -std=c++11 -fPIC -Wall -o CMakeFiles/dramsim3.dir/src/channel_state.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/channel_state.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/channel_state.cc",
+  "output": "CMakeFiles/dramsim3.dir/src/channel_state.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -DFMT_HEADER_ONLY=1 -Ddramsim3_EXPORTS -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/fmt/include -g -std=c++11 -fPIC -Wall -o CMakeFiles/dramsim3.dir/src/command_queue.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/command_queue.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/command_queue.cc",
+  "output": "CMakeFiles/dramsim3.dir/src/command_queue.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -DFMT_HEADER_ONLY=1 -Ddramsim3_EXPORTS -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/fmt/include -g -std=c++11 -fPIC -Wall -o CMakeFiles/dramsim3.dir/src/common.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/common.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/common.cc",
+  "output": "CMakeFiles/dramsim3.dir/src/common.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -DFMT_HEADER_ONLY=1 -Ddramsim3_EXPORTS -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/fmt/include -g -std=c++11 -fPIC -Wall -o CMakeFiles/dramsim3.dir/src/configuration.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/configuration.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/configuration.cc",
+  "output": "CMakeFiles/dramsim3.dir/src/configuration.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -DFMT_HEADER_ONLY=1 -Ddramsim3_EXPORTS -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/fmt/include -g -std=c++11 -fPIC -Wall -o CMakeFiles/dramsim3.dir/src/controller.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/controller.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/controller.cc",
+  "output": "CMakeFiles/dramsim3.dir/src/controller.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -DFMT_HEADER_ONLY=1 -Ddramsim3_EXPORTS -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/fmt/include -g -std=c++11 -fPIC -Wall -o CMakeFiles/dramsim3.dir/src/dram_system.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/dram_system.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/dram_system.cc",
+  "output": "CMakeFiles/dramsim3.dir/src/dram_system.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -DFMT_HEADER_ONLY=1 -Ddramsim3_EXPORTS -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/fmt/include -g -std=c++11 -fPIC -Wall -o CMakeFiles/dramsim3.dir/src/hmc.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/hmc.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/hmc.cc",
+  "output": "CMakeFiles/dramsim3.dir/src/hmc.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -DFMT_HEADER_ONLY=1 -Ddramsim3_EXPORTS -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/fmt/include -g -std=c++11 -fPIC -Wall -o CMakeFiles/dramsim3.dir/src/refresh.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/refresh.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/refresh.cc",
+  "output": "CMakeFiles/dramsim3.dir/src/refresh.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -DFMT_HEADER_ONLY=1 -Ddramsim3_EXPORTS -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/fmt/include -g -std=c++11 -fPIC -Wall -o CMakeFiles/dramsim3.dir/src/simple_stats.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/simple_stats.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/simple_stats.cc",
+  "output": "CMakeFiles/dramsim3.dir/src/simple_stats.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -DFMT_HEADER_ONLY=1 -Ddramsim3_EXPORTS -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/fmt/include -g -std=c++11 -fPIC -Wall -o CMakeFiles/dramsim3.dir/src/timing.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/timing.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/timing.cc",
+  "output": "CMakeFiles/dramsim3.dir/src/timing.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -DFMT_HEADER_ONLY=1 -Ddramsim3_EXPORTS -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/fmt/include -g -std=c++11 -fPIC -Wall -o CMakeFiles/dramsim3.dir/src/memory_system.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/memory_system.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/memory_system.cc",
+  "output": "CMakeFiles/dramsim3.dir/src/memory_system.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -I/home/rajas/projects/nebula-astera/DRAMsim3/src -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -g -std=c++11 -o CMakeFiles/dramsim3main.dir/src/main.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/main.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/main.cc",
+  "output": "CMakeFiles/dramsim3main.dir/src/main.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -I/home/rajas/projects/nebula-astera/DRAMsim3/src -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -g -std=c++11 -o CMakeFiles/dramsim3main.dir/src/cpu.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/src/cpu.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/src/cpu.cc",
+  "output": "CMakeFiles/dramsim3main.dir/src/cpu.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -I/home/rajas/projects/nebula-astera/DRAMsim3/src -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -g -o CMakeFiles/dramsim3test.dir/tests/test_config.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/tests/test_config.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/tests/test_config.cc",
+  "output": "CMakeFiles/dramsim3test.dir/tests/test_config.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -I/home/rajas/projects/nebula-astera/DRAMsim3/src -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -g -o CMakeFiles/dramsim3test.dir/tests/test_dramsys.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/tests/test_dramsys.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/tests/test_dramsys.cc",
+  "output": "CMakeFiles/dramsim3test.dir/tests/test_dramsys.cc.o"
+},
+{
+  "directory": "/home/rajas/projects/nebula-astera/build",
+  "command": "/usr/bin/g++-14 -I/home/rajas/projects/nebula-astera/DRAMsim3/src -I/home/rajas/projects/nebula-astera/DRAMsim3/ext/headers -g -o CMakeFiles/dramsim3test.dir/tests/test_hmcsys.cc.o -c /home/rajas/projects/nebula-astera/DRAMsim3/tests/test_hmcsys.cc",
+  "file": "/home/rajas/projects/nebula-astera/DRAMsim3/tests/test_hmcsys.cc",
+  "output": "CMakeFiles/dramsim3test.dir/tests/test_hmcsys.cc.o"
+}
+]

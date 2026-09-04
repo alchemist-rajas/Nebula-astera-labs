@@ -131,22 +131,36 @@ class MoE:
     def get_statistics(self) -> Dict:
         total_activations = sum(e.activation_count for e in self.experts)
 
+        ranked_experts = sorted(
+            self.experts,
+            key=lambda expert: expert.activation_count,
+            reverse=True,
+        )
+
         stats = {
             'total_activations': total_activations,
             'expert_stats': {}
         }
 
-        print("\n" + "=" * 60)
+        print("\n" + "=" * 75)
         print("Expert Activation Stats")
-        print("=" * 60)
-        print(f"{'Expert':<8} {'Activations':<12} {'Frequency':<10} {'Usage'}")
-        print("-" * 60)
+        print("=" * 75)
+        print(
+            f"{'Rank':<7} {'Expert':<8} {'Activations':<13} "
+            f"{'Frequency':<12} {'Cumulative':<12} {'Usage'}"
+        )
+        print("-" * 75)
 
-        for expert in self.experts:
+        cumulative = 0.0
+
+        for rank, expert in enumerate(ranked_experts, start=1):
             count = expert.activation_count
-            frequency = (count / total_activations * 100) if total_activations > 0 else 0
+            frequency = (
+                count / total_activations * 100
+                if total_activations > 0 else 0.0
+            )
+            cumulative += frequency
 
-            # Determine usage status
             if frequency == 0:
                 status = "❌ NEVER USED"
             elif frequency < 5:
@@ -157,18 +171,24 @@ class MoE:
                 status = "✅ BALANCED"
 
             stats['expert_stats'][expert.expert_id] = {
+                'rank': rank,
                 'activations': count,
                 'frequency': frequency,
+                'cumulative_frequency': cumulative,
                 'status': status
             }
 
-            print(f"{expert.expert_id:<8} {count:<12} {frequency:>6.1f}%     {status}")
-        print("=" * 60)
+            print(
+                f"{rank:<7} E{expert.expert_id:<7} {count:<13} "
+                f"{frequency:>6.1f}%      {cumulative:>6.1f}%      {status}"
+            )
 
+        print("=" * 75)
         print(f"Total activations: {total_activations}")
 
-        # Check load balance
-        frequencies = [s['frequency'] for s in stats['expert_stats'].values()]
+        frequencies = [
+            s['frequency'] for s in stats['expert_stats'].values()
+        ]
 
         if len(set(frequencies)) == 1 and frequencies[0] > 0:
             print("✅ Perfect load balancing!")
@@ -178,7 +198,6 @@ class MoE:
             print("⚠️  Load imbalance detected - some experts are over/under utilized")
 
         print()
-
         return stats
 
     def save_results_json(self, path: str, stats: Dict = None) -> None:
@@ -264,102 +283,3 @@ class MoE:
 # ============================================================================
 # PART 5: DEMONSTRATION AND TESTING
 # ============================================================================
-
-def run_demo(save_json: str = None, save_png: str = None, num_tokens: int = 20):
-    """
-    Run a complete demonstration of the Tiny MoE system.
-
-    Optional parameters:
-      - save_json: path to write a JSON file containing statistics and activation log
-      - save_png: path to write a PNG plot of expert activation counts
-      - num_tokens: number of synthetic tokens to process
-    """
-    print("=" * 60)
-    print("TINY MOE DEMONSTRATION")
-    print("=" * 60)
-    print("\nThis demonstrates a Mixture of Experts system with:")
-    print("  • 8 experts (specialists)")
-    print("  • Top-2 routing (each token uses 2 experts)")
-    print("  • Synthetic tokens for demonstration")
-    print()
-
-    # Step 1: Initialize the MoE system
-    print("Step 1: Initializing the MoE system...")
-    print("-" * 40)
-    moe = MoE(num_experts=8, top_k=2, input_dim=64, output_dim=64)
-
-    # Step 2: Generate activation log
-    print(f"\nStep 2: Processing {num_tokens} tokens through the system...")
-    print("-" * 40)
-    moe.generate_activation_log(num_tokens=num_tokens)
-
-    # Step 3: Show statistics
-    print("Step 3: Analyzing expert utilization...")
-    print("-" * 40)
-    stats = moe.get_statistics()
-
-    # Step 4: Show routing patterns
-    print("Step 4: Analyzing routing patterns...")
-    print("-" * 40)
-    moe.display_routing_patterns()
-
-    # Optionally save results to JSON
-    if save_json:
-        moe.save_results_json(save_json, stats=stats)
-
-    # Optionally save activation distribution plot to PNG
-    if save_png:
-        moe.plot_activation_distribution(save_png)
-
-    # Step 5: Show a specific example of token processing
-    print("\n" + "=" * 60)
-    print("EXAMPLE: PROCESSING A SINGLE TOKEN")
-    print("=" * 60)
-
-    # Create a specific test token
-    test_token = np.random.randn(64)
-    print(f"Test token shape: {test_token.shape}")
-    print(f"Test token first 5 values: {test_token[:5].round(3)}")
-
-    # Route it
-    print("\nRouting decision:")
-    expert_indices, scores = moe.router.select_experts(test_token)
-    print(f"  → Selected experts: {expert_indices}")
-    print(f"  → Expert scores: {scores.round(3)}")
-
-    # Process it
-    print("\nProcessing through MoE:")
-    output = moe.forward_single(test_token)
-    print(f"  → Output shape: {output.shape}")
-    print(f"  → Output first 5 values: {output[:5].round(3)}")
-
-    print("\n" + "=" * 60)
-    print("DEMONSTRATION COMPLETE!")
-    print("=" * 60)
-
-    print("\nKey Takeaways:")
-    print("1. The router dynamically selects 2 experts per token")
-    print("2. Each expert specializes in different types of inputs")
-    print("3. The system tracks which experts are being used")
-    print("4. Load balancing is important for efficiency")
-    print("5. Different tokens activate different expert combinations")
-    print()
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run tiny-MoE demo and optionally save outputs")
-    parser.add_argument('--json', '-j', dest='json', help='Path to save results as JSON (default: ./results/results.json next to the script)')
-    parser.add_argument('--png', dest='png', help='Path to save activation plot (PNG) (default: ./results/activations.png next to the script)')
-    parser.add_argument('--num-tokens', dest='num_tokens', type=int, default=20, help='Number of synthetic tokens to process')
-    args = parser.parse_args()
-
-    # Default to a `results` folder next to this script when the user doesn't provide paths.
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    default_dir = os.path.join(script_dir, 'results')
-
-    if args.json is None:
-        args.json = os.path.join(default_dir, 'results.json')
-    if args.png is None:
-        args.png = os.path.join(default_dir, 'activations.png')
-
-    run_demo(save_json=args.json, save_png=args.png, num_tokens=args.num_tokens)

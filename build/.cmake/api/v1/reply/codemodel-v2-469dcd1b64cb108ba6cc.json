@@ -1,0 +1,78 @@
+{
+	"configurations" : 
+	[
+		{
+			"directories" : 
+			[
+				{
+					"build" : ".",
+					"jsonFile" : "directory-.-Debug-f5ebdc15457944623624.json",
+					"minimumCMakeVersion" : 
+					{
+						"string" : "3.0.0"
+					},
+					"projectIndex" : 0,
+					"source" : ".",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2
+					]
+				}
+			],
+			"name" : "Debug",
+			"projects" : 
+			[
+				{
+					"directoryIndexes" : 
+					[
+						0
+					],
+					"name" : "dramsim3",
+					"targetIndexes" : 
+					[
+						0,
+						1,
+						2
+					]
+				}
+			],
+			"targets" : 
+			[
+				{
+					"directoryIndex" : 0,
+					"id" : "dramsim3::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-dramsim3-Debug-d1103854d879a6aa9f06.json",
+					"name" : "dramsim3",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "dramsim3main::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-dramsim3main-Debug-d56b465b511f6a9d9f8c.json",
+					"name" : "dramsim3main",
+					"projectIndex" : 0
+				},
+				{
+					"directoryIndex" : 0,
+					"id" : "dramsim3test::@6890427a1f51a3e7e1df",
+					"jsonFile" : "target-dramsim3test-Debug-be8aca6da031d2b74456.json",
+					"name" : "dramsim3test",
+					"projectIndex" : 0
+				}
+			]
+		}
+	],
+	"kind" : "codemodel",
+	"paths" : 
+	{
+		"build" : "/home/rajas/projects/nebula-astera/build",
+		"source" : "/home/rajas/projects/nebula-astera/DRAMsim3"
+	},
+	"version" : 
+	{
+		"major" : 2,
+		"minor" : 6
+	}
+}
