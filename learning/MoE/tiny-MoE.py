@@ -128,7 +128,7 @@ class MoE:
         print(f"\nProcessed {num_tokens} tokens")
         print()
 
-    def get_statistics(self) -> Dict:
+    def get_statistics(self, plot_path: str = None) -> Dict:
         total_activations = sum(e.activation_count for e in self.experts)
 
         ranked_experts = sorted(
@@ -142,14 +142,11 @@ class MoE:
             'expert_stats': {}
         }
 
-        print("\n" + "=" * 75)
+        print("\n" + "=" * 53)
         print("Expert Activation Stats")
-        print("=" * 75)
-        print(
-            f"{'Rank':<7} {'Expert':<8} {'Activations':<13} "
-            f"{'Frequency':<12} {'Cumulative':<12} {'Usage'}"
-        )
-        print("-" * 75)
+        print("=" * 53)
+        print(f"{'Rank':<7}{'Expert':<9}{'Activations':<14}{'Frequency':<12}{'Cumulative'}")
+        print("-" * 53)
 
         cumulative = 0.0
 
@@ -178,12 +175,12 @@ class MoE:
                 'status': status
             }
 
-            print(
-                f"{rank:<7} E{expert.expert_id:<7} {count:<13} "
-                f"{frequency:>6.1f}%      {cumulative:>6.1f}%      {status}"
-            )
+            freq_str = f"{int(round(frequency)):>2d}%"
+            cum_str = f"{int(round(cumulative)):>2d}%"
+            
+            print(f"{rank:<7}E{expert.expert_id:<8}{count:<14}{freq_str:<12}{cum_str}")
 
-        print("=" * 75)
+        print("=" * 53)
         print(f"Total activations: {total_activations}")
 
         frequencies = [
@@ -198,12 +195,15 @@ class MoE:
             print("⚠️  Load imbalance detected - some experts are over/under utilized")
 
         print()
+
+        # Automatically generate the plot right as the table is printed
+        if plot_path:
+            self.plot_activation_distribution(plot_path)
+
         return stats
 
     def save_results_json(self, path: str, stats: Dict = None) -> None:
-        """Save the activation log and statistics to a JSON file at `path`. If `stats` is not
-        provided the method will call get_statistics() to compute it.
-        """
+        """Save the activation log and statistics silently to a JSON file at `path`."""
         if stats is None:
             stats = self.get_statistics()
 
@@ -219,7 +219,6 @@ class MoE:
         with open(path, 'w') as f:
             json.dump(payload, f, indent=2)
 
-        print(f"Saved results JSON to {path}")
 
     def plot_activation_distribution(self, path: str) -> None:
         """Create and save a bar chart (PNG) showing activation counts per expert.
@@ -283,3 +282,76 @@ class MoE:
 # ============================================================================
 # PART 5: DEMONSTRATION AND TESTING
 # ============================================================================
+
+
+def run_demo(save_json: str = None, save_png: str = None, num_tokens: int = 20):
+    print("=" * 60)
+    print("TINY MOE DEMONSTRATION")
+    print("=" * 60)
+
+    print("\nStep 1: Initializing the MoE system...")
+    moe = MoE(
+        num_experts=8,
+        top_k=2,
+        input_dim=64,
+        output_dim=64
+    )
+
+    print(f"\nStep 2: Processing {num_tokens} tokens...")
+    moe.generate_activation_log(num_tokens=num_tokens)
+
+    print("\nStep 3: Analyzing expert utilization & generating plot...")
+    # Passing save_png generates the plot immediately while the stats table prints
+    stats = moe.get_statistics(plot_path=save_png)
+
+    print("\nStep 4: Analyzing routing patterns...")
+    moe.display_routing_patterns()
+
+    if save_json:
+        # Silently writes results.json without terminal output
+        moe.save_results_json(save_json, stats)
+
+    print("\n" + "=" * 60)
+    print("DEMONSTRATION COMPLETE")
+    print("=" * 60)
+
+
+if __name__ == "__main__":
+
+    parser = argparse.ArgumentParser(
+        description="Run Tiny MoE"
+    )
+
+    parser.add_argument(
+        "--num-tokens",
+        type=int,
+        default=20,
+        help="Number of tokens to process"
+    )
+
+    args = parser.parse_args()
+
+    script_dir = os.path.dirname(
+        os.path.abspath(__file__)
+    )
+
+    results_dir = os.path.join(
+        script_dir,
+        "results"
+    )
+
+    json_path = os.path.join(
+        results_dir,
+        "results.json"
+    )
+
+    png_path = os.path.join(
+        results_dir,
+        "activations.png"
+    )
+
+    run_demo(
+        save_json=json_path,
+        save_png=png_path,
+        num_tokens=args.num_tokens
+    )
