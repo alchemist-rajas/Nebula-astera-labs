@@ -1,56 +1,65 @@
 import numpy as np
-import matplotlib.pyplot as plt
+import sys
+import os
 from tiny_moe import MoE
 from profiler import ExpertProfiler
 from placement import PlacementPolicy
 from memory_simulator import MemorySimulator
 
-def main():
-    np.random.seed(42)
-    num_tokens = 10000
-    num_experts = 8
-
-    moe = MoE(num_experts=num_experts, top_k=2)
+def run_seed_experiment(seed, num_tokens=10000, num_experts=8):
+    np.random.seed(seed)
     
-    # Suppress print statements in MoE for a cleaner sweep output
-    import sys, os
+    # Suppress MoE print statements
     old_stdout = sys.stdout
     sys.stdout = open(os.devnull, 'w')
+    moe = MoE(num_experts=num_experts, top_k=2)
     moe.generate_activation_log(num_tokens=num_tokens)
     sys.stdout = old_stdout
     
     trace = moe.activation_log
     profiler = ExpertProfiler(trace, num_experts)
     profile = profiler.generate_profile()
-
-    capacities = list(range(num_experts + 1))
+    experts = profile["experts"]
+    
+    # Calculate cumulative coverages for top 1, 2, and 3
+    top_1_cov = experts[0]['cumulative_frequency'] * 100
+    top_2_cov = experts[1]['cumulative_frequency'] * 100
+    top_3_cov = experts[2]['cumulative_frequency'] * 100
+    
+    # Calculate latencies for 1, 2, and 3 HBM slots
     latencies = []
-
-    print("Sweeping HBM Capacities (0 to 8)...")
-    print(f"{'HBM Cap':<10}{'Hit Rate (%)':<15}{'Avg Latency (ns)'}")
-    print("-" * 45)
-
-    for cap in capacities:
+    for cap in [1, 2, 3]:
         policy = PlacementPolicy(hbm_capacity_experts=cap)
         placement_map = policy.generate_placement_map(profile)
-
         sim = MemorySimulator()
         results = sim.simulate(trace, placement_map)
-
         latencies.append(results['effective_latency_per_token_ns'])
+        
+    return {
+        "Seed": seed,
+        "Top-1 Cov": f"{top_1_cov:.1f}%",
+        "Top-2 Cov": f"{top_2_cov:.1f}%",
+        "Top-3 Cov": f"{top_3_cov:.1f}%",
+        "Lat @ 1 HBM": f"{latencies[0]:.1f} ns",
+        "Lat @ 2 HBM": f"{latencies[1]:.1f} ns",
+        "Lat @ 3 HBM": f"{latencies[2]:.1f} ns"
+    }
 
-        print(f"{cap:<10}{results['hbm_hit_rate']:<15.2f}{results['effective_latency_per_token_ns']}")
-
-    plt.figure(figsize=(8, 5))
-    plt.plot(capacities, latencies, marker='o', linestyle='-', color='crimson')
-    plt.title('MoE Token Latency vs. HBM Capacity')
-    plt.xlabel('HBM Capacity (Number of Experts)')
-    plt.ylabel('Average Latency per Token (ns)')
-    plt.grid(True, linestyle='--', alpha=0.7)
+def main():
+    seeds = [42, 123, 999]
+    results = [run_seed_experiment(s) for s in seeds]
     
-    plt.tight_layout()
-    plt.savefig('latency_curve.png', dpi=200)
-    print("\nSaved tradeoff curve to latency_curve.png")
+    headers = ["Seed", "Top-1 Cov", "Top-2 Cov", "Top-3 Cov", "Lat @ 1 HBM", "Lat @ 2 HBM", "Lat @ 3 HBM"]
+    
+    print("\n" + "=" * 80)
+    print("Multi-Seed Skew and Latency Analysis")
+    print("=" * 80)
+    print(f"{headers[0]:<8} {headers[1]:<12} {headers[2]:<12} {headers[3]:<12} {headers[4]:<14} {headers[5]:<14} {headers[6]:<14}")
+    print("-" * 80)
+    
+    for r in results:
+        print(f"{r['Seed']:<8} {r['Top-1 Cov']:<12} {r['Top-2 Cov']:<12} {r['Top-3 Cov']:<12} {r['Lat @ 1 HBM']:<14} {r['Lat @ 2 HBM']:<14} {r['Lat @ 3 HBM']:<14}")
+    print("=" * 80 + "\n")
 
 if __name__ == "__main__":
     main()
