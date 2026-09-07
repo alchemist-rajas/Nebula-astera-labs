@@ -1,0 +1,36 @@
+1. Generating MoE Trace...
+Creating 8 experts...
+Creating router with top_k=2...
+-total experts:8
+top-k:2
+input_dim:64
+output_dim:64
+Generating activation log for 10000 tokens...
+Generating random tokens...
+Processing 10000 tokens through MoE...
+
+
+Processed 10000 tokens
+
+2. Profiling Expert Frequencies...
+3. Mapping Experts to Memory (HBM Capacity: 3)...
+4. Simulating Hardware Latencies...
+
+========================================
+PIPELINE RESULTS
+========================================
+Placement Map:
+  Expert 0: HBM
+  Expert 1: CXL
+  Expert 2: CXL
+  Expert 3: HBM
+  Expert 4: CXL
+  Expert 5: HBM
+  Expert 6: CXL
+  Expert 7: CXL
+
+Simulation Metrics:
+  HBM Hit Rate: 97.25%
+  Total Latency: 693,500 ns
+  Avg Latency/Token: 69.35 ns
+========================================
