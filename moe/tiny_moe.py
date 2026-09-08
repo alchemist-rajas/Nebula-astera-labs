@@ -103,7 +103,7 @@ class MoE:
             outputs.append(output)
         return outputs
 
-    def generate_activation_log(self, num_tokens: int = 20) -> None:
+    def generate_activation_log(self, num_tokens: int = 20,workload_type="balanced") -> None:
         print(f"Generating activation log for {num_tokens} tokens...")
 
         print("Generating random tokens...")
