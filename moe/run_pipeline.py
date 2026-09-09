@@ -1,10 +1,10 @@
 import numpy as np
 import sys
 import os
-from tiny_moe import MoE
-from profiler import ExpertProfiler
-from placement import PlacementPolicy
-from memory_simulator import MemorySimulator
+from src.tiny_moe import MoE
+from src.profiler import ExpertProfiler
+from src.placement import PlacementPolicy
+from src.memory_simulator import MemorySimulator
 
 def run_seed_experiment(seed, num_tokens=10000, num_experts=8):
     np.random.seed(seed)

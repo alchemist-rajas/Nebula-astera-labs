@@ -45,3 +45,8 @@ Seed     Top-1 Cov    Top-2 Cov    Top-3 Cov    Lat @ 1 HBM    Lat @ 2 HBM    La
 123      29.1%        56.0%        82.8%        301.0 ns       209.7 ns       118.4 ns      
 999      49.8%        91.4%        99.3%        230.8 ns       89.2 ns        62.4 ns       
 ================================================================================
+
+
+
+
+// thes were from the output of migration.py first version
