@@ -1,3 +1,5 @@
+from collections import OrderedDict
+
 class MemorySimulator:
     def __init__(
         self,
@@ -38,71 +40,100 @@ class MemorySimulator:
         cxl_accesses = 0
 
         migrations = 0
+        evictions = 0
+
         migration_bytes_mb = 0.0
         migration_latency_ns = 0.0
 
+        eviction_bytes_mb = 0.0
+        eviction_latency_ns = 0.0
+
         num_tokens = len(activation_log)
 
-        # Initial residency
         resident = dict(placement_map)
 
         if hbm_capacity is None:
             hbm_capacity = sum(
-                1 for tier in resident.values()
+                1
+                for tier in resident.values()
                 if tier == "HBM"
             )
 
-        hbm_resident = {
-            exp_id
-            for exp_id, tier in resident.items()
-            if tier == "HBM"
-        }
+        # LRU structure.
+        # First = least recently used
+        # Last = most recently used
+        hbm_resident = OrderedDict()
 
-        # Number of times each CXL expert has been accessed
+        for exp_id, tier in resident.items():
+            if tier == "HBM":
+                hbm_resident[exp_id] = None
+
         access_counts = {
             exp_id: 0
             for exp_id in resident
         }
 
         for entry in activation_log:
+
             for exp_id in entry["expert_indices"]:
 
                 access_counts[exp_id] += 1
 
-                # -------------------------
-                # Already in HBM
-                # -------------------------
+                # =========================================
+                # HBM
+                # =========================================
+
                 if resident[exp_id] == "HBM":
 
                     total_latency_ns += self.hbm_latency
                     hbm_accesses += 1
 
+                    # Mark as recently used
+                    hbm_resident.move_to_end(exp_id)
+
                     continue
 
-                # -------------------------
-                # Currently in CXL
-                # -------------------------
+                # =========================================
+                # CXL
+                # =========================================
+
                 cxl_accesses += 1
                 total_latency_ns += self.cxl_latency
 
-                # -------------------------
-                # Migration disabled
-                # -------------------------
                 if not migration:
                     continue
 
-                # Not hot enough yet
                 if access_counts[exp_id] < migration_threshold:
                     continue
 
-                # HBM full
-                if len(hbm_resident) >= hbm_capacity:
-                    continue
+                # =========================================
+                # Evict if HBM is full
+                # =========================================
 
-                # -------------------------
-                # Migrate CXL -> HBM
-                # -------------------------
-                migration_cost = (
+                if len(hbm_resident) >= hbm_capacity:
+
+                    evict_id, _ = hbm_resident.popitem(
+                        last=False
+                    )
+
+                    resident[evict_id] = "CXL"
+
+                    evictions += 1
+                    eviction_bytes_mb += self.expert_size_mb
+
+                    # For now, model eviction as the transfer
+                    # of the expert back to CXL.
+                    eviction_latency = self.cxl_transfer_ns
+
+                    total_latency_ns += eviction_latency
+
+                    eviction_latency_ns += eviction_latency
+
+                # =========================================
+                # Migrate CXL → HBM
+                # =========================================
+
+                migration_latency = (
                     self.cxl_latency +
                     self.cxl_transfer_ns
                 )
@@ -111,10 +142,10 @@ class MemorySimulator:
 
                 migrations += 1
                 migration_bytes_mb += self.expert_size_mb
-                migration_latency_ns += migration_cost
+                migration_latency_ns += migration_latency
 
                 resident[exp_id] = "HBM"
-                hbm_resident.add(exp_id)
+                hbm_resident[exp_id] = None
 
         total_accesses = hbm_accesses + cxl_accesses
 
@@ -126,20 +157,26 @@ class MemorySimulator:
 
             "hbm_hit_rate": (
                 hbm_accesses / total_accesses * 100
-                if total_accesses > 0 else 0.0
+                if total_accesses > 0
+                else 0.0
             ),
 
             "effective_latency_per_token_ns": (
                 total_latency_ns / num_tokens
-                if num_tokens > 0 else 0.0
+                if num_tokens > 0
+                else 0.0
             ),
 
             "migrations": migrations,
             "migration_bytes_mb": migration_bytes_mb,
             "migration_latency_ns": migration_latency_ns,
 
+            "evictions": evictions,
+            "eviction_bytes_mb": eviction_bytes_mb,
+            "eviction_latency_ns": eviction_latency_ns,
+
             "hbm_transfer_ns": self.hbm_transfer_ns,
             "cxl_transfer_ns": self.cxl_transfer_ns,
 
-            "final_hbm_residency": sorted(hbm_resident),
+            "final_hbm_residency": list(hbm_resident.keys()),
         }

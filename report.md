@@ -196,7 +196,7 @@ For one representative seed:
 
 The top three experts therefore account for approximately:
 
-\[ 39.3 + 38.8 + 19.1 `\approx 97.2`{=tex}% \]
+\[ 39.3 + 38.8 + 19.1 =`approx 97.2%` \]
 
 of all expert activations.
 
@@ -246,6 +246,9 @@ than relying only on terminal output.
 
 The figure compares balanced, moderate, and highly-skewed workloads as
 HBM capacity increases from zero to all eight experts.
+![latency vs hbm](/home/rajas/projects/nebula-astera/plots/latency_vs_hbm_distribution.png)
+
+
 
 ### Observation
 
