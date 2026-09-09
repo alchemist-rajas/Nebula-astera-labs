@@ -34,17 +34,41 @@ class Router:
         scores = np.dot(self.router_weights, token)
         return scores
 
-    def select_experts(self, token: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-        scores = self.compute_scores(token)
+    def select_experts(self, token_index: int, total_tokens: int, distribution: str = "skewed") -> Tuple[np.ndarray, np.ndarray]:
+        if distribution == "balanced":
+            probs = np.ones(self.num_experts) / self.num_experts
+            
+        elif distribution == "moderate":
+            # Linear decay: noticeable concentration
+            probs = np.arange(self.num_experts, 0, -1, dtype=float)
+            probs = probs / probs.sum()
+            
+        elif distribution == "skewed":
+            # Exponential decay: unregularized router collapse
+            probs = np.array([2**(-i) for i in range(self.num_experts)], dtype=float)
+            probs = probs / probs.sum()
+            
+        elif distribution == "temporal":
+            # Temporal drift: Hot experts shift every 25% of the workload
+            phase = int((token_index / total_tokens) * 4)
+            base_probs = np.array([2**(-i) for i in range(self.num_experts)], dtype=float)
+            # Roll the distribution to new experts based on the current phase
+            probs = np.roll(base_probs, shift=(phase * 2))
+            probs = probs / probs.sum()
+            
+        else:
+            probs = np.ones(self.num_experts) / self.num_experts
 
-        sorted_indices = np.argsort(scores)
-        expert_indices = sorted_indices[-self.top_k:][::-1]  # descending order
-
-        expert_scores = scores[expert_indices]
-
-        # Optional softmax normalization to make sum to 1
-        exp_scores = np.exp(expert_scores - np.max(expert_scores))
-        expert_scores = exp_scores / exp_scores.sum()
+        # Directly sample experts using the defined probability distribution
+        expert_indices = np.random.choice(
+            self.num_experts, 
+            size=self.top_k, 
+            replace=False, 
+            p=probs
+        )
+        
+        # Generate dummy normalized scores for pipeline compatibility
+        expert_scores = np.ones(self.top_k) / self.top_k
 
         return expert_indices, expert_scores
 
@@ -76,7 +100,7 @@ class MoE:
         print(f"output_dim:{output_dim}")
 
     def forward_single(self, token: np.ndarray) -> np.ndarray:
-        expert_indices, expert_scores = self.router.select_experts(token)
+        expert_indices, expert_scores = self.router.select_experts(self.token_count, 10000, "temporal")
 
         self.activation_log.append({
             'token_id': self.token_count,
@@ -103,16 +127,13 @@ class MoE:
             outputs.append(output)
         return outputs
 
-    def generate_activation_log(self, num_tokens: int = 20,workload_type="balanced") -> None:
-        print(f"Generating activation log for {num_tokens} tokens...")
-
-        print("Generating random tokens...")
-        tokens = [np.random.rand(64) for _ in range(num_tokens)]
-
-        print(f"Processing {num_tokens} tokens through MoE...\n")
-
-        for i, token in enumerate(tokens):
-            expert_indices, scores = self.router.select_experts(token)
+    # Inside MoE class
+    def generate_activation_log(self, num_tokens: int = 10000, workload_type: str = "skewed") -> None:
+        self.activation_log = [] 
+        
+        for i in range(num_tokens):
+            # Pass token_index and num_tokens to support temporal drift
+            expert_indices, scores = self.router.select_experts(i, num_tokens, workload_type)
 
             for expert_id in expert_indices:
                 self.experts[expert_id].activation_count += 1
@@ -122,10 +143,6 @@ class MoE:
                 'expert_indices': expert_indices.tolist(),
                 'expert_scores': scores.tolist()
             })
-
-           
-        print(f"\nProcessed {num_tokens} tokens")
-        print()
 
     def get_statistics(self, plot_path: str = None) -> Dict:
         total_activations = sum(e.activation_count for e in self.experts)
