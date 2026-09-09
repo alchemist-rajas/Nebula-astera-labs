@@ -1,32 +1,30 @@
-def run_pooling_study(num_gpus=4, num_experts=8, expert_size_mb=128.0, hbm_capacity=3):
-    print("=" * 70)
-    print("Multi-Host CXL Memory Pooling & Capacity Study")
-    print("=" * 70)
+def main():
+    hosts_list = [1, 2, 4, 8, 16]
+    num_experts = 64
+    expert_size_mb = 64.0
+    hbm_slots_per_host = int(num_experts * 0.25) # 16 hot experts per host
     
-    # 1. Traditional Architecture (No Pooling)
-    # Each GPU must hold all 8 experts redundantly
-    traditional_capacity = num_gpus * num_experts * expert_size_mb
-    
-    # 2. CXL Pooled Architecture
-    # Each GPU holds its top 3 hot experts in local HBM.
-    # The 5 cold experts are stored ONCE in the shared CXL pool.
-    hbm_total = num_gpus * hbm_capacity * expert_size_mb
-    cxl_pool = (num_experts - hbm_capacity) * expert_size_mb
-    pooled_capacity = hbm_total + cxl_pool
-    
-    savings_mb = traditional_capacity - pooled_capacity
-    savings_percent = (savings_mb / traditional_capacity) * 100
-    
-    print(f"Cluster Size: {num_gpus} GPUs")
-    print(f"Expert Size: {int(expert_size_mb)} MB")
-    print("-" * 70)
-    print(f"Traditional Memory Required:            {int(traditional_capacity)} MB")
-    print(f"CXL Pooled Architecture Required:       {int(pooled_capacity)} MB")
-    print(f"  -> Total Local HBM (Hot Experts):     {int(hbm_total)} MB")
-    print(f"  -> Shared CXL Pool (Cold Experts):    {int(cxl_pool)} MB")
-    print("-" * 70)
-    print(f"Memory Capacity Savings:                {int(savings_mb)} MB ({savings_percent:.1f}%)")
-    print("=" * 70 + "\n")
+    print("\n" + "=" * 90)
+    print(f"CXL MEMORY POOLING & CAPACITY SAVINGS (Model: {num_experts} Experts, {int(expert_size_mb)} MB each)")
+    print("=" * 90)
+    print(f"{'Hosts':<10}{'Traditional (MB)':<20}{'CXL Pooled (MB)':<20}{'Savings (MB)':<15}{'Savings %'}")
+    print("-" * 90)
+
+    for hosts in hosts_list:
+        # Traditional: Every host holds a full copy of the model
+        traditional_mb = hosts * num_experts * expert_size_mb
+        
+        # Pooled: Each host holds its own hot experts. Cold experts are stored ONCE in CXL.
+        total_hbm_mb = hosts * hbm_slots_per_host * expert_size_mb
+        shared_cxl_mb = (num_experts - hbm_slots_per_host) * expert_size_mb
+        pooled_mb = total_hbm_mb + shared_cxl_mb
+        
+        savings_mb = traditional_mb - pooled_mb
+        savings_pct = (savings_mb / traditional_mb) * 100 if traditional_mb > 0 else 0
+        
+        print(f"{hosts:<10}{traditional_mb:<20.0f}{pooled_mb:<20.0f}{savings_mb:<15.0f}{savings_pct:.1f}%")
+        
+    print("=" * 90 + "\n")
 
 if __name__ == "__main__":
-    run_pooling_study()
+    main()
