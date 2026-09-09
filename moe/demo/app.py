@@ -129,7 +129,7 @@ expert_size = st.sidebar.number_input(
 run = st.sidebar.button(
     "Run Simulation",
     type="primary",
-    use_container_width=True,
+    width="stretch",
 )
 
 
@@ -296,7 +296,7 @@ if run:
 
     st.dataframe(
         display_df,
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 

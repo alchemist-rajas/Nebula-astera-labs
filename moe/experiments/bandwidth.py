@@ -1,57 +1,183 @@
 import numpy as np
-import sys
-import os
-from tiny_moe import MoE
-from profiler import ExpertProfiler
-from placement import PlacementPolicy
-from memory_simulator import MemorySimulator
 
-def run_bandwidth_evaluation(expert_size_mb, num_tokens=5000, num_experts=8):
+from src.tiny_moe import MoE
+from src.profiler import ExpertProfiler
+from src.placement import PlacementPolicy
+from src.memory_simulator import MemorySimulator
+
+
+NUM_TOKENS = 5000
+NUM_EXPERTS = 8
+TOP_K = 2
+
+EXPERT_SIZES = [32.0, 64.0, 128.0, 256.0]
+CXL_BANDWIDTHS = [16.0, 32.0, 64.0, 128.0, 256.0]
+
+
+def generate_trace(num_tokens=NUM_TOKENS):
     np.random.seed(42)
-    
-    # 1. Generate standard skewed workload trace
-    old_stdout = sys.stdout
-    sys.stdout = open(os.devnull, 'w')
-    moe = MoE(num_experts=num_experts, top_k=2)
-    moe.generate_activation_log(num_tokens=num_tokens, workload_type="skewed")
-    sys.stdout = old_stdout
-    
-    trace = moe.activation_log
-    profiler = ExpertProfiler(trace, num_experts)
-    profile = profiler.generate_profile()
-    
-    results = {}
-    # Compare Pure CXL (0 HBM), Tiered (3 HBM), and Pure HBM (8 HBM)
-    for architecture, capacity in [("Pure CXL", 0), ("Tiered (3 HBM)", 3), ("Pure HBM", 8)]:
-        policy = PlacementPolicy(hbm_capacity_experts=capacity)
-        placement_map = policy.generate_placement_map(profile)
-        
-        sim = MemorySimulator(
-            hbm_bandwidth_gbps=1000.0, 
-            cxl_bandwidth_gbps=64.0, 
-            expert_size_mb=expert_size_mb
-        )
-        
-        res = sim.simulate(trace, placement_map)
-        results[architecture] = res['effective_latency_per_token_ns']
-        
-    return results
+
+    moe = MoE(
+        num_experts=NUM_EXPERTS,
+        top_k=TOP_K,
+    )
+
+    moe.generate_activation_log(
+        num_tokens=num_tokens,
+        workload_type="skewed",
+    )
+
+    return moe.activation_log
+
+
+def build_profile(trace):
+    profiler = ExpertProfiler(
+        trace,
+        NUM_EXPERTS,
+    )
+
+    return profiler.generate_profile()
+
+
+def run_simulation(
+    trace,
+    profile,
+    hbm_capacity,
+    expert_size,
+    cxl_bandwidth,
+    migration=False,
+):
+    policy = PlacementPolicy(
+        hbm_capacity_experts=hbm_capacity
+    )
+
+    placement_map = policy.generate_placement_map(
+        profile
+    )
+
+    simulator = MemorySimulator(
+        hbm_latency_ns=30.0,
+        cxl_latency_ns=200.0,
+        hbm_bandwidth_gbps=1000.0,
+        cxl_bandwidth_gbps=cxl_bandwidth,
+        expert_size_mb=expert_size,
+    )
+
+    return simulator.simulate(
+        trace,
+        placement_map,
+        migration=migration,
+        hbm_capacity=hbm_capacity,
+    )
+
 
 def main():
-    # Evaluate across growing MoE expert sizes
-    expert_sizes = [32.0, 64.0, 128.0, 256.0]
-    
-    print("\n" + "=" * 70)
-    print("Bandwidth & Transfer Latency Evaluation (Latency per Token in ns)")
-    print("=" * 70)
-    print(f"{'Expert Size':<15} {'Pure CXL (0 HBM)':<20} {'Tiered (3 HBM)':<20} {'Pure HBM'}")
-    print("-" * 70)
-    
-    for size in expert_sizes:
-        res = run_bandwidth_evaluation(size)
-        print(f"{int(size)} MB {'':<9} {res['Pure CXL']:<20.1f} {res['Tiered (3 HBM)']:<20.1f} {res['Pure HBM']:.1f}")
-    
-    print("=" * 70 + "\n")
+
+    print("\n" + "=" * 90)
+    print("CXL BANDWIDTH & EXPERT TRANSFER EVALUATION")
+    print("=" * 90)
+
+    trace = generate_trace()
+    profile = build_profile(trace)
+
+    # ---------------------------------------------------------
+    # Part 1: Expert-size sensitivity
+    # ---------------------------------------------------------
+
+    print("\nEXPERIMENT 1: Expert Size Sensitivity")
+    print("-" * 90)
+
+    print(
+        f"{'Expert':<12}"
+        f"{'Pure CXL':<18}"
+        f"{'Static 3-HBM':<18}"
+        f"{'Dynamic Migration':<22}"
+        f"{'Migrations':<12}"
+    )
+
+    for expert_size in EXPERT_SIZES:
+
+        pure_cxl = run_simulation(
+            trace,
+            profile,
+            hbm_capacity=0,
+            expert_size=expert_size,
+            cxl_bandwidth=64.0,
+            migration=False,
+        )
+
+        static = run_simulation(
+            trace,
+            profile,
+            hbm_capacity=3,
+            expert_size=expert_size,
+            cxl_bandwidth=64.0,
+            migration=False,
+        )
+
+        dynamic = run_simulation(
+            trace,
+            profile,
+            hbm_capacity=3,
+            expert_size=expert_size,
+            cxl_bandwidth=64.0,
+            migration=True,
+        )
+
+        print(
+            f"{int(expert_size):<4} MB      "
+            f"{pure_cxl['effective_latency_per_token_ns']:<18.1f}"
+            f"{static['effective_latency_per_token_ns']:<18.1f}"
+            f"{dynamic['effective_latency_per_token_ns']:<22.1f}"
+            f"{dynamic['migrations']:<12}"
+        )
+
+    # ---------------------------------------------------------
+    # Part 2: CXL bandwidth sensitivity
+    # ---------------------------------------------------------
+
+    print("\n")
+    print("EXPERIMENT 2: CXL Bandwidth Sensitivity")
+    print("-" * 90)
+
+    print(
+        f"{'CXL BW':<12}"
+        f"{'Static 3-HBM':<20}"
+        f"{'Dynamic Migration':<22}"
+        f"{'Migration Cost':<20}"
+    )
+
+    expert_size = 64.0
+
+    for bandwidth in CXL_BANDWIDTHS:
+
+        static = run_simulation(
+            trace,
+            profile,
+            hbm_capacity=3,
+            expert_size=expert_size,
+            cxl_bandwidth=bandwidth,
+            migration=False,
+        )
+
+        dynamic = run_simulation(
+            trace,
+            profile,
+            hbm_capacity=3,
+            expert_size=expert_size,
+            cxl_bandwidth=bandwidth,
+            migration=True,
+        )
+
+        print(
+            f"{int(bandwidth):<4} GB/s    "
+            f"{static['effective_latency_per_token_ns']:<20.1f}"
+            f"{dynamic['effective_latency_per_token_ns']:<22.1f}"
+            f"{dynamic['migration_latency_ns']:<20.1f}"
+        )
+
+    print("=" * 90)
+
 
 if __name__ == "__main__":
     main()
