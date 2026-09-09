@@ -1,40 +1,139 @@
+import csv
+import json
+import os
 import numpy as np
-from workload_generator import WorkloadGenerator
-from profiler import ExpertProfiler
-from placement import PlacementPolicy
-from memory_simulator import MemorySimulator
 
-def evaluate_profile(distribution, hbm_capacity=3, num_tokens=10000, num_experts=8):
-    gen = WorkloadGenerator(num_experts=num_experts, top_k=2)
-    trace = gen.generate_trace(num_tokens=num_tokens, distribution=distribution)
-    
-    profiler = ExpertProfiler(trace, num_experts)
+from src.workload_generator import WorkloadGenerator
+from src.profiler import ExpertProfiler
+from src.placement import PlacementPolicy
+from src.memory_simulator import MemorySimulator
+
+
+NUM_TOKENS = 10000
+NUM_EXPERTS = 8
+TOP_K = 2
+
+DISTRIBUTIONS = ["balanced", "moderate", "skewed"]
+HBM_CAPACITIES = range(0, NUM_EXPERTS + 1)
+
+RESULTS_DIR = "results"
+CSV_PATH = os.path.join(RESULTS_DIR, "distribution_sweep.csv")
+JSON_PATH = os.path.join(RESULTS_DIR, "distribution_sweep.json")
+
+
+def run_experiment(distribution, hbm_capacity, seed=42):
+    np.random.seed(seed)
+
+    generator = WorkloadGenerator(
+        num_experts=NUM_EXPERTS,
+        top_k=TOP_K
+    )
+
+    trace = generator.generate_trace(
+        num_tokens=NUM_TOKENS,
+        distribution=distribution
+    )
+
+    profiler = ExpertProfiler(trace, NUM_EXPERTS)
     profile = profiler.generate_profile()
-    
-    policy = PlacementPolicy(hbm_capacity_experts=hbm_capacity)
-    placement_map = policy.generate_placement_map(profile)
-    
-    sim = MemorySimulator()
-    results = sim.simulate(trace, placement_map)
-    
-    return results['effective_latency_per_token_ns']
+
+    placement = PlacementPolicy(
+        hbm_capacity_experts=hbm_capacity
+    )
+
+    placement_map = placement.generate_placement_map(profile)
+
+    simulator = MemorySimulator()
+
+    result = simulator.simulate(
+        trace,
+        placement_map
+    )
+
+    experts = profile["experts"]
+
+    hbm_coverage = sum(
+        expert["frequency"]
+        for expert in experts[:hbm_capacity]
+    )
+
+    return {
+        "distribution": distribution,
+        "seed": seed,
+        "num_tokens": NUM_TOKENS,
+        "num_experts": NUM_EXPERTS,
+        "top_k": TOP_K,
+        "hbm_capacity_experts": hbm_capacity,
+
+        "hbm_coverage_percent": round(
+            hbm_coverage * 100, 2
+        ),
+
+        "hbm_accesses": result["hbm_accesses"],
+        "cxl_accesses": result["cxl_accesses"],
+        "hbm_hit_rate_percent": result["hbm_hit_rate"],
+
+        "total_latency_ns": result["total_latency_ns"],
+
+        "latency_per_token_ns":
+            result["effective_latency_per_token_ns"]
+    }
+
 
 def main():
-    np.random.seed(42)
-    profiles = ["balanced", "moderate", "skewed"]
-    hbm_capacities = [1, 3, 5]
-    
-    print("\n" + "=" * 65)
-    print("Modeled Latency per Token (ns) vs Workload Distribution")
-    print("=" * 65)
-    print(f"{'Distribution':<15} {'@ 1 HBM Slot':<15} {'@ 3 HBM Slots':<15} {'@ 5 HBM Slots'}")
-    print("-" * 65)
-    
-    for dist in profiles:
-        lats = [evaluate_profile(dist, cap) for cap in hbm_capacities]
-        print(f"{dist.capitalize():<15} {lats[0]:<15.1f} {lats[1]:<15.1f} {lats[2]:<15.1f}")
-    
-    print("=" * 65 + "\n")
+    os.makedirs(RESULTS_DIR, exist_ok=True)
+
+    rows = []
+
+    for distribution in DISTRIBUTIONS:
+        for capacity in HBM_CAPACITIES:
+            rows.append(
+                run_experiment(
+                    distribution,
+                    capacity
+                )
+            )
+
+    # ---------------------------------------------------------
+    # CSV
+    # ---------------------------------------------------------
+
+    with open(CSV_PATH, "w", newline="") as f:
+        writer = csv.DictWriter(
+            f,
+            fieldnames=rows[0].keys()
+        )
+
+        writer.writeheader()
+        writer.writerows(rows)
+
+    # ---------------------------------------------------------
+    # JSON
+    # ---------------------------------------------------------
+
+    output = {
+        "experiment": "HBM capacity vs workload distribution",
+        "configuration": {
+            "num_tokens": NUM_TOKENS,
+            "num_experts": NUM_EXPERTS,
+            "top_k": TOP_K,
+            "hbm_latency_ns": 30,
+            "cxl_latency_ns": 200
+        },
+        "results": rows
+    }
+
+    with open(JSON_PATH, "w") as f:
+        json.dump(
+            output,
+            f,
+            indent=2
+        )
+
+    print(f"Saved CSV:  {CSV_PATH}")
+    print(f"Saved JSON: {JSON_PATH}")
+    print(f"Total experiment points: {len(rows)}")
+
 
 if __name__ == "__main__":
     main()

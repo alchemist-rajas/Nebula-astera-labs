@@ -1,3 +1,4 @@
 {
-    "cmake.sourceDirectory": "/home/rajas/projects/nebula-astera/DRAMsim3"
+    "cmake.sourceDirectory": "/home/rajas/projects/nebula-astera/DRAMsim3",
+    "python-envs.defaultEnvManager": "ms-python.python:venv"
 }

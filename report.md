@@ -1,132 +1,618 @@
-# Progress Report: CXL-Based Memory Optimization for MoE Models
+# CXL-Based Memory Optimization for MoE Models
 
-## 1. Problem Statement & Objective
+## 1. Problem Statement
 
-As Artificial Intelligence scales from dense Transformer architectures to Mixture-of-Experts (MoE) models, achieving timing closure and avoiding memory bottlenecks becomes critical . GPU High Bandwidth Memory (HBM) provides extreme bandwidth but suffers from strict capacity limitations, making it impossible to store all expert weights on-chip for massive models. Compute Express Link (CXL) enables memory expansion and disaggregation, offering a high-capacity tier for offloading parameters .
+Mixture-of-Experts (MoE) models increase model capacity by activating
+only a subset of experts for each token. This creates an opportunity for
+memory tiering: frequently accessed experts can be kept in
+high-bandwidth local HBM, while less frequently accessed experts can
+reside in a larger, slower CXL-attached memory tier.
 
-This project develops a trace-driven simulation framework to evaluate memory tiering strategies across HBM and CXL, aiming to maximize inference performance while minimizing hardware costs.
+This project develops a trace-driven simulation framework to study that
+trade-off. The initial implementation uses synthetic MoE routing traces
+and a Python-level HBM/CXL analytical model. The planned final
+evaluation will compare workload distributions, HBM capacity, latency,
+bandwidth, and eventually real MoE traces and CXL pooling.
 
-## 2. Methodology & Architecture (Phase 1)
+The project deliverables include an HBM+CXL architecture model, MoE
+workload analysis, latency/bandwidth/scalability evaluation, expert
+placement, CXL expansion/pooling, an HBM-only versus HBM+CXL simulation
+framework, and an interactive demonstration/dashboard.
+fileciteturn10file6
 
-To isolate workload dynamics from hardware specifications, we developed a decoupled, four-stage Python simulation pipeline:
-** Workload Generator (`tiny_moe.py`)**: Simulates MoE token routing, utilizing a Top-K routing mechanism to generate chronological expert activation traces.
- ** Profiler (`profiler.py`)**: An analytics engine that ingests activation traces to calculate access frequencies, cumulative coverage, and expert rankings without computing neural network arithmetic.
- **Placement Policy (`placement.py`)**: A memory controller logic block that maps the highest-ranked (hot) experts to HBM and assigns the remaining (cold) experts to the CXL memory pool based on configurable capacity constraints .
- **Memory Simulator (`memory_simulator.py`)**: An analytical engine that replays the trace against the placement map. It calculates effective token latency by applying a 30 ns penalty for HBM hits and a 200 ns penalty for CXL hits, reflecting the 100–300 ns latency typical of CXL-attached local devices.
+------------------------------------------------------------------------
 
-## 3. Initial Findings: The Impact of Routing Skew
+## 2. Background
 
-Our initial parametric sweep (varying HBM capacity from 0 to 8 expert slots) yielded significant insights regarding workload distribution.
+### 2.1 Mixture-of-Experts
 
-In an unregularized environment, the MoE routing mechanism exhibits extreme load imbalance (Router Collapse). Analysis of 10,000 synthetic tokens revealed that the top three experts commanded **97.25%** of all memory accesses. Consequently, dedicating just three HBM slots resulted in an average latency of **69.35 ns/token**—nearly matching the theoretical minimum (60 ns) for a dual-expert retrieval. Conversely, a CXL-only architecture (0 HBM slots) resulted in **400.0 ns/token**.
+An MoE layer contains multiple expert networks and a router that selects
+a small number of experts for each token. This means the total parameter
+memory can be much larger than the parameters actually involved in
+processing any individual token.
 
-This extreme skew validates the core thesis: static memory allocation is highly inefficient for MoE inference. Offloading infrequently accessed (cold) experts to a CXL 3.0 shared memory pool—which supports scalable bandwidth up to 64 GB/s per x16 link and true multi-host memory sharing—preserves HBM capacity without degrading latency.
+The key workload property investigated here is **expert-access skew**:
+if a small subset of experts receives a large fraction of accesses, a
+limited HBM tier may capture most of the hot-path traffic.
 
-## Multi-Seed Robustness
+### 2.2 HBM and CXL
 
-To determine whether the observed expert-access skew was specific to a
-single random initialization, the synthetic MoE workload was evaluated
-using three random seeds.
+HBM is treated as the fast, capacity-constrained memory tier.
+CXL-attached memory is treated as the larger, slower tier.
 
-| Seed | Top-1 Coverage | Top-2 Coverage | Top-3 Coverage |
-|------|----------------|----------------|----------------|
-| 42   | 39.3%          | 78.1%          | 97.2%          |
-| 123  | 29.1%          | 56.0%          | 82.8%          |
-| 999  | 49.8%          | 91.4%          | 99.3%          |
+The project uses an abstract first-order model rather than claiming
+hardware measurements. The initial simulator parameters are:
 
-All three seeds produced non-uniform expert utilization, although the
-degree of concentration varied considerably. The top-three coverage
-ranged from 82.8% to 99.3%.
+  Parameter                                       HBM       CXL
+  --------------------------------------- ----------- ---------
+  Base access latency                           30 ns    200 ns
+  Nominal bandwidth                         1000 GB/s   64 GB/s
+  Expert size used for transfer studies         64 MB     64 MB
 
-This indicates that the synthetic router can produce substantial expert
-load imbalance, but the exact distribution is sensitive to the random
-initialization. Therefore, subsequent experiments should use controlled
-routing distributions as well as randomly generated workloads.
+The CXL memory-tiering motivation is consistent with prior work showing
+that higher-latency CXL memory creates a need to keep frequently
+accessed data in faster local memory. The OSDI'24 material also
+discusses hardware-managed tiering and the remaining performance
+sensitivity of some workloads to local-memory misses.
+fileciteturn10file8turn10file9
 
-## 4. Next Steps (Phase 2 & 3)
+------------------------------------------------------------------------
 
- **Real-World Trace Integration**: Transition the workload generator from synthetic routing to ingesting open-source MoE routing logs (e.g., Mixtral) to plot a smoother, highly realistic latency-capacity tradeoff curve .
- **CXL 3.0 Memory Pooling**: Expand the simulation to model multiple hosts actively sharing a single CXL 3.0 memory pool, quantifying the reduction in total memory over-provisioning.
- **Cycle-Accurate Simulation**: Feed the optimized trace placements into DRAMSim3 or a C++ discrete-event simulator to measure link congestion and queueing delays accurately .
- **Interactive Dashboard**: Wrap the simulation pipeline into a Plotly-based interactive dashboard to visualize the latency vs. bandwidth tradeoffs dynamically .
+## 3. Project Architecture
 
+The software is organized as a trace-driven pipeline:
 
+``` text
+MoE / Synthetic Workload
+          |
+          v
+    Activation Trace
+          |
+          v
+       Profiler
+          |
+          v
+   Expert Frequency
+          |
+          v
+  Placement Policy
+          |
+      +---+---+
+      |       |
+     HBM     CXL
+      |       |
+      +---+---+
+          |
+          v
+   Memory Simulator
+          |
+          v
+      Results
+```
 
-# CXL-Based Memory Optimization for Mixture-of-Experts (MoE) Models
+Current source components:
 
-## 1. Executive Summary & Problem Formulation
-Modern Large Language Models (LLMs) rely heavily on Mixture-of-Experts (MoE) architectures to scale model parameters without a proportional increase in compute costs[cite: 2]. However, this architecture creates a severe memory capacity bottleneck. High Bandwidth Memory (HBM) on GPUs provides the necessary speed for inference but lacks the capacity to store hundreds of large expert layers[cite: 2]. 
+``` text
+src/
+├── tiny_moe.py
+├── workload_generator.py
+├── profiler.py
+├── placement.py
+└── memory_simulator.py
+```
 
-Compute Express Link (CXL) has emerged as a transformative solution for memory expansion. Specifically, the CXL 3.0 standard introduces true shared memory across hosts and peer-to-peer (P2P) communication, allowing multiple accelerators to access a disaggregated memory pool seamlessly. This project presents a trace-driven simulation framework evaluating memory tiering strategies that intelligently partition MoE experts across local HBM and expanded CXL memory. By analyzing routing skew, link bandwidth constraints, and multi-host memory pooling, we demonstrate that a dynamic CXL-tiered architecture can achieve near-HBM performance while reducing cluster-wide memory footprints by nearly 47%.
+Experiment scripts are kept separately:
 
----
+``` text
+experiments/
+├── bandwidth.py
+└── pooling.py
+```
 
-## 2. Hardware Architecture & Parameterization
-To evaluate the memory subsystem objectively, we modeled two distinct memory tiers using industry-standard specifications:
-* **Tier 0: Local HBM (e.g., HBM3)** 
-  * **Base Latency:** 30 ns
-  * **Bandwidth:** 1,000 GB/s (1 TB/s)[cite: 2]
-  * **Role:** Low-capacity, high-speed storage for frequently accessed (hot) experts.
-* **Tier 1: Expanded CXL Memory (PCIe Gen 5 / CXL 3.0)**
-  * **Base Latency:** 200 ns (inclusive of PCIe link traversal and device access)[cite: 2]
-  * **Bandwidth:** 64 GB/s (per x16 link)[cite: 2]
-  * **Role:** High-capacity, shared storage for infrequently accessed (cold) experts.
+Additional evaluation/driver scripts are currently in the project root
+and will be consolidated later if necessary.
 
-Unlike previous standards (CXL 2.0) that only allowed memory partitioning, CXL 3.0 supports hardware-level cache coherency and true memory sharing, ensuring that multiple hosts can simultaneously read from the same physical memory segment without software coordination overhead.
+------------------------------------------------------------------------
 
----
+## 4. Workload Generation
 
-## 3. Workload Characterization: The Impact of Routing Skew
-Unregularized MoE models naturally exhibit a phenomenon known as "Router Collapse," where the gating network disproportionately routes tokens to a small subset of super-experts. 
+### 4.1 Initial Synthetic MoE
 
-Through synthetic trace profiling of 10,000 tokens across 8 experts ($Top\_K = 2$), our simulation confirmed extreme load imbalance:
-* **The Top-3 experts command 97.25% of all memory accesses.**
-* When dedicating just 3 HBM slots to these hot experts, the system achieved an average latency of **69.35 ns/token** (approaching the theoretical minimum of 60.0 ns for dual HBM access).
-* A CXL-only baseline (0 HBM slots) yielded an average latency of **400.0 ns/token** due strictly to propagation delay.
+The initial prototype implements:
 
-This structural skew dictates that static allocation of MoE weights is highly inefficient. Cold experts consume expensive HBM capacity while contributing marginally to total token throughput.
+-   8 experts
+-   top-2 routing
+-   64-dimensional token representation
+-   activation logging
+-   deterministic experiments through fixed random seeds
 
----
+For 10,000 tokens and top-2 routing:
 
-## 4. Bandwidth & Scalability Evaluation
-While base latency calculations favor tiering, data transfer time over physical interconnects represents the true bottleneck in AI inference[cite: 2]. Total transfer latency is calculated as:
+\[ 10,000 `\times 2`{=tex} = 20,000 \]
 
-$$ \text{Total Latency} = \text{Base Latency} + \frac{\text{Expert Size}}{\text{Tier Bandwidth}} $$
+expert activations are generated.
 
-We executed a parametric sweep evaluating total token latency across increasing expert sizes (32 MB to 256 MB) to observe CXL link saturation.
+### 4.2 Controlled Distributions
 
-**Table 1: Bandwidth & Transfer Latency Evaluation (Latency per Token)**
-| Expert Size | Pure CXL (0 HBM) | Tiered (3 HBM) | Pure HBM (8 HBM) |
-| :--- | :--- | :--- | :--- |
-| **32 MB** | 1,000,400.0 ns | 91,494.8 ns | 64,060.0 ns |
-| **64 MB** | 2,000,400.0 ns | 182,919.6 ns | 128,060.0 ns |
-| **128 MB** | 4,000,400.0 ns | 365,769.2 ns | 256,060.0 ns |
-| **256 MB** | 8,000,400.0 ns | 731,468.4 ns | 512,060.0 ns |
+The workload generator was subsequently extended to produce controlled
+expert-access distributions:
 
-**Key Finding:** Transferring a 256 MB parameter block over a 64 GB/s CXL link takes millions of nanoseconds, rendering a Pure CXL architecture unviable for inference. However, the **Tiered Architecture** absorbs the CXL bandwidth penalty effectively. Because the router queries the CXL pool less than 3% of the time, the average transfer latency remains remarkably close to the Pure HBM baseline, proving the efficacy of capacity-aware tiering[cite: 2].
+1.  **Balanced**
+2.  **Moderately skewed**
+3.  **Highly skewed**
 
----
+This allows the memory-tiering experiment to vary workload locality
+independently of the memory-system parameters.
 
-## 5. Multi-Host CXL Memory Pooling Study
-In a multi-GPU hyperscale environment, traditional architectures force each accelerator to store the entire MoE model in its local memory, leading to massive redundancy. Utilizing CXL 3.0 fabric capabilities, multiple GPUs can share a single, disaggregated memory pool.
+------------------------------------------------------------------------
 
-We modeled a cluster of **4 GPUs** executing inference on an MoE model with **8 experts (128 MB each)**. 
-* **Traditional Setup:** Each GPU stores all 8 experts locally.
-* **CXL Pooled Setup:** Each GPU stores its top 3 hot experts in local HBM. The 5 cold experts are stored exactly once in a centralized CXL memory pool accessible by all 4 GPUs.
+# 5. Workload Profiling
 
-**Pooling Results:**
-* **Traditional Memory Required:** 4,096 MB
-* **CXL Pooled Architecture Required:** 2,176 MB
-  * *Total Local HBM (Hot Experts):* 1,536 MB
-  * *Shared CXL Pool (Cold Experts):* 640 MB
-* **Total Capacity Savings:** 1,920 MB (**46.9% reduction**)
+The profiler consumes the activation trace and calculates:
 
-By centralizing cold weights, the cluster eradicates stranded memory capacity, achieving a near 50% reduction in total footprint without sacrificing hot-path performance[cite: 2].
+-   activation count per expert
+-   access frequency
+-   expert ranking
+-   cumulative frequency/coverage
+-   routing-pattern statistics
 
----
+The placement policy then sorts experts by measured frequency and places
+the hottest experts in HBM until the configured HBM capacity is
+exhausted.
 
-## 6. Architectural Recommendations & Future Work
-Based on our analytical simulations, we propose the following architectural guidelines for MoE deployment:
-1. **Aggressive Tiering is Mandatory:** Due to CXL bandwidth limitations, production deployments must utilize a tiered memory controller that aggressively pins the top 15-30% of experts into local HBM[cite: 2]. 
-2. **Dynamic Placement Policies:** Future implementations should move beyond static profiling. Hardware controllers should utilize dynamic Least Recently Used (LRU) algorithms or co-activation prefetching to swap experts between CXL and HBM during runtime[cite: 2].
-3. **Embrace Disaggregation:** Hyperscalers should transition from isolated GPU nodes to CXL 3.0 fabric topologies, sharing cold MoE parameters across racks to slash total cost of ownership (TCO) by eliminating redundant memory provisioning[cite: 2].
+For (N) total activations and expert (i):
+
+\[ f_i = `\frac{A_i}{N}`{=tex} \]
+
+where (A_i) is the number of activations of expert (i).
+
+The cumulative coverage of the top (K) experts is:
+
+\[ C(K)=`\sum`{=tex}\_{i=1}\^{K} f_i \]
+
+with experts ordered by decreasing frequency.
+
+------------------------------------------------------------------------
+
+# 6. Preliminary Results
+
+## 6.1 Initial Random-Router Workload
+
+A first experiment using 10,000 synthetic tokens and 8 experts produced
+a strongly non-uniform access distribution.
+
+For one representative seed:
+
+    Rank Expert     Activations   Frequency
+  ------ -------- ------------- -----------
+       1 E0                7859       39.3%
+       2 E3                7764       38.8%
+       3 E5                3827       19.1%
+       4 E2                 238        1.2%
+       5 E7                 187        0.9%
+       6 E1                  54        0.3%
+       7 E6                  46        0.2%
+       8 E4                  25        0.1%
+
+The top three experts therefore account for approximately:
+
+\[ 39.3 + 38.8 + 19.1 `\approx 97.2`{=tex}% \]
+
+of all expert activations.
+
+This is described as **synthetic expert-load imbalance**, rather than
+router collapse, because the current router is not trained and no
+load-balancing failure has been demonstrated.
+
+------------------------------------------------------------------------
+
+## 6.2 Multi-Seed Robustness
+
+To determine whether the observed skew was specific to one random
+initialization, three seeds were evaluated.
+
+    Seed   Top-1 Coverage   Top-2 Coverage   Top-3 Coverage
+  ------ ---------------- ---------------- ----------------
+      42            39.3%            78.1%            97.2%
+     123            29.1%            56.0%            82.8%
+     999            49.8%            91.4%            99.3%
+
+All three seeds produced substantial non-uniformity, but the degree of
+concentration varied considerably. Top-three coverage ranged from 82.8%
+to 99.3%.
+
+This motivated the introduction of controlled balanced, moderate, and
+highly-skewed workloads for subsequent experiments.
+
+------------------------------------------------------------------------
+
+# 7. HBM Capacity Experiment
+
+The first controlled experiment passes the three workload distributions
+through the same:
+
+``` text
+Profiler → Frequency Placement → Memory Simulator
+```
+
+pipeline while sweeping the number of experts that can fit in HBM.
+
+The resulting experiment is stored as structured CSV/JSON data rather
+than relying only on terminal output.
+
+### Figure 1
+
+**Latency vs HBM Capacity Across Workload Distributions**
+
+The figure compares balanced, moderate, and highly-skewed workloads as
+HBM capacity increases from zero to all eight experts.
+
+### Observation
+
+The three workloads show a consistent qualitative relationship:
+
+-   Balanced workloads benefit more gradually from additional HBM
+    capacity.
+-   Moderately skewed workloads obtain a stronger benefit from the first
+    few HBM slots.
+-   Highly skewed workloads obtain a large benefit from a small HBM
+    tier, followed by diminishing returns.
+
+This supports the working hypothesis:
+
+\[ `\boxed{
+\text{Greater expert-access concentration}
+\Rightarrow
+\text{greater benefit from limited HBM capacity}
+}`{=tex} \]
+
+The exact numerical latency values are treated as **model outputs**, not
+measured hardware performance.
+
+------------------------------------------------------------------------
+
+# 8. Memory Simulation Model
+
+## 8.1 Resident-Access Model
+
+The initial simulator charged every expert activation with:
+
+\[ L\_{`\text{tier}`{=tex}}+
+`\frac{S_{\text{expert}}}{B_{\text{tier}}}`{=tex} \]
+
+This implicitly assumed that the complete expert parameter block was
+transferred on every activation.
+
+That assumption produced extremely large latency values and was not
+suitable as the default resident-access model.
+
+The simulator was therefore changed so that a resident expert activation
+pays only the tier's base access latency by default:
+
+\[ T\_{`\text{resident}`{=tex}} = L\_{`\text{tier}`{=tex}} \]
+
+Current default:
+
+\[ L\_{HBM}=30 ns \]
+
+\[ L\_{CXL}=200 ns \]
+
+The full-transfer calculation remains available as a separate modelling
+assumption for later bandwidth/migration experiments.
+
+------------------------------------------------------------------------
+
+# 9. Current Experimental Interpretation
+
+The current model should be interpreted as a **first-order analytical
+memory-access model**.
+
+It does not yet model:
+
+-   request queues
+-   bandwidth contention
+-   simultaneous expert accesses
+-   cache/residency state
+-   CXL link congestion
+-   expert migration
+-   multi-host traffic
+-   GPU execution overlap
+-   end-to-end model inference time
+
+Therefore, the current latency curves establish the relationship between
+expert locality and an abstract memory-access cost, rather than claiming
+realistic end-to-end inference latency.
+
+This distinction will be maintained in later experiments.
+
+------------------------------------------------------------------------
+
+# 10. Next Experimental Stage: Migration and Bandwidth
+
+The next simulator extension will model an expert that is initially
+resident in CXL but is migrated into HBM.
+
+For an expert of size (S):
+
+\[ T\_{`\text{migration}`{=tex}} = L\_{CXL} + `\frac{S}{B_{CXL}}`{=tex}
+\]
+
+After migration, subsequent accesses can use HBM:
+
+\[ T\_{`\text{HBM access}`{=tex}}=L\_{HBM} \]
+
+This creates a more realistic distinction between:
+
+``` text
+Cold expert:
+CXL access
+
+Hot expert becoming resident:
+CXL → HBM migration + HBM accesses
+
+Already-hot expert:
+HBM access
+```
+
+The resulting experiment will compare static placement against
+migration-aware placement.
+
+------------------------------------------------------------------------
+
+# 11. Planned Bandwidth Experiments
+
+The bandwidth model will vary:
+
+-   expert parameter size
+-   HBM bandwidth
+-   CXL bandwidth
+-   number of expert migrations
+-   fraction of accesses served by CXL
+
+The objective is to determine when CXL bandwidth becomes a significant
+performance bottleneck.
+
+A later version may incorporate bandwidth contention rather than
+assuming every request independently receives the full nominal link
+bandwidth.
+
+------------------------------------------------------------------------
+
+# 12. Planned Real MoE Workload
+
+The synthetic workload is being used to validate the simulation
+framework before introducing a real model.
+
+The next workload stage is to obtain routing traces from an open-source
+MoE model, such as a small Mixtral- or Switch-Transformer-style
+configuration, subject to available compute resources.
+
+The desired trace format remains independent of the model:
+
+``` text
+token_id
+expert_indices
+routing_scores (optional)
+timestamp / sequence position (optional)
+```
+
+This allows the same profiler and placement simulator to process both
+synthetic and real workloads.
+
+------------------------------------------------------------------------
+
+# 13. Planned Baselines
+
+The final evaluation will compare at least:
+
+### HBM-only
+
+All experts are resident in HBM.
+
+### CXL-only
+
+All experts are resident in CXL memory.
+
+### Static frequency-based tiering
+
+The hottest experts are placed in HBM and the remaining experts in CXL.
+
+### Migration-aware tiering
+
+An extension in which expert movement between tiers is explicitly
+modelled.
+
+The primary normalized metric will be slowdown relative to the HBM-only
+baseline:
+
+\[ Slowdown = `\frac{T_{\text{policy}}}`{=tex}
+{T\_{`\text{HBM-only}`{=tex}}} \]
+
+------------------------------------------------------------------------
+
+# 14. CXL Expansion and Pooling
+
+The project specification also calls for CXL memory expansion and
+pooling. fileciteturn10file6
+
+A simplified multi-host scenario will compare:
+
+``` text
+Traditional:
+Each host stores all experts locally.
+
+Pooled:
+Each host stores hot experts locally,
+while cold experts are stored once in shared CXL memory.
+```
+
+The study will vary:
+
+-   number of hosts
+-   number of experts
+-   expert size
+-   number of hot experts
+-   local HBM capacity
+-   shared CXL capacity
+
+The current pooling calculations are treated as analytical capacity
+scenarios. A more detailed multi-host simulator remains future work.
+
+------------------------------------------------------------------------
+
+# 15. Related Work
+
+The OSDI'24 CXL memory-tiering work motivates the general hot/cold
+memory-tiering problem. It describes hardware-managed tiering in which
+local memory acts as a cache for CXL memory and shows that some
+workloads remain sensitive to local-memory misses and memory latency.
+fileciteturn10file4turn10file9
+
+The project differs in its unit of placement: instead of general-purpose
+memory pages/cache lines, the proposed system uses **MoE experts as the
+placement unit**, exploiting the router's workload information.
+
+This leads to the main research question:
+
+> Can expert-level routing information be used to make useful HBM/CXL
+> memory-placement decisions for MoE inference?
+
+------------------------------------------------------------------------
+
+# 16. Limitations
+
+Current limitations:
+
+1.  Initial traces are synthetic.
+2.  The synthetic router is not trained.
+3.  Current memory simulation is analytical rather than cycle-accurate.
+4.  Bandwidth contention is not yet modelled.
+5.  Expert residency and migration are not yet modelled.
+6.  No physical CXL hardware measurements have been performed.
+7.  The current placement policy uses only frequency.
+8.  Temporal changes in expert popularity have not yet been evaluated.
+
+These limitations define the next development stages rather than being
+hidden assumptions.
+
+------------------------------------------------------------------------
+
+# 17. Roadmap
+
+``` text
+[✓] Environment setup
+[✓] HBM/CXL background study
+[✓] MoE background study
+[✓] Tiny MoE prototype
+[✓] Activation trace generation
+[✓] Basic profiler
+[✓] Frequency-based placement
+[✓] Latency-only simulator
+[✓] Multi-seed skew analysis
+[✓] Controlled workload distributions
+[✓] HBM capacity sweep
+[✓] Structured CSV/JSON experiment output
+[✓] First comparison figure
+[ ] Explicit migration model
+[ ] Bandwidth sensitivity study
+[ ] Bandwidth contention
+[ ] Real MoE routing trace
+[ ] HBM-only baseline
+[ ] CXL-only baseline
+[ ] Full tiering comparison
+[ ] Multi-host CXL pooling
+[ ] Scaling experiments
+[ ] Dashboard
+[ ] Final recommendations
+[ ] Final report
+```
+
+------------------------------------------------------------------------
+
+# 18. Current Status
+
+The project has progressed from a Tiny MoE prototype to a reproducible
+first-order experimental framework.
+
+The current validated pipeline is:
+
+``` text
+Controlled workload
+       ↓
+Activation trace
+       ↓
+Profiler
+       ↓
+Frequency-ranked experts
+       ↓
+HBM/CXL placement
+       ↓
+Resident-access latency model
+       ↓
+Structured experiment results
+       ↓
+Latency vs HBM-capacity analysis
+```
+
+The next major technical milestone is to introduce **explicit expert
+migration and bandwidth cost**, after which the same experiments can be
+repeated under a more realistic memory model.
+
+------------------------------------------------------------------------
+
+# Appendix A --- Experiment Log
+
+## Experiment 001 --- Initial Synthetic Routing
+
+-   Experts: 8
+-   Top-k: 2
+-   Tokens: 10,000
+-   Total activations: 20,000
+-   Seed: 42
+
+Top-3 coverage:
+
+\[ 97.2% \]
+
+Status: Complete.
+
+## Experiment 002 --- Multi-Seed Robustness
+
+Seeds:
+
+``` text
+42, 123, 999
+```
+
+Top-3 coverage:
+
+``` text
+97.2%, 82.8%, 99.3%
+```
+
+Status: Complete.
+
+## Experiment 003 --- Controlled Workload Capacity Sweep
+
+Workloads:
+
+``` text
+balanced
+moderate
+skewed
+```
+
+HBM capacity:
+
+``` text
+0–8 experts
+```
+
+Output:
+
+``` text
+results/distribution_sweep.csv
+results/distribution_sweep.json
+```
+
+Status: Complete.
