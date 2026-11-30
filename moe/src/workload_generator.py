@@ -11,10 +11,6 @@ class WorkloadGenerator:
         trace = []
         experts = np.arange(self.num_experts)
 
-        # ---------------------------------------------------------
-        # Static distributions
-        # ---------------------------------------------------------
-
         if distribution == "balanced":
             # Every expert is approximately equally likely.
             probs = np.ones(self.num_experts) / self.num_experts
@@ -30,10 +26,6 @@ class WorkloadGenerator:
                 [2.0 ** (-i) for i in range(self.num_experts)]
             )
             probs /= probs.sum()
-
-        # ---------------------------------------------------------
-        # Temporal locality
-        # ---------------------------------------------------------
 
         elif distribution == "temporal":
 
