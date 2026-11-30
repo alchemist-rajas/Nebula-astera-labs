@@ -319,73 +319,8 @@ The dashboard exposes workload parameters such as expert count, top-k,
 token count, distribution, and seed, along with memory parameters such
 as HBM/CXL latency, bandwidth, and expert size.
 
-## Repository Structure
 
-The report describes the following source and experiment layout:
 
-``` text
-.
-├── src/
-│   ├── tiny_moe.py
-│   ├── workload_generator.py
-│   ├── profiler.py
-│   ├── placement.py
-│   └── memory_simulator.py
-│
-├── experiments/
-│   ├── bandwidth.py
-│   └── pooling.py
-│
-└── app.py
-```
-
-The exact layout in your GitHub repository may contain additional files
-(for example, configuration files, scripts, or a dashboard directory).
-Update this tree to match the actual repository before publishing.
-
-## Setup and Running
-
-The report identifies the dashboard as a Streamlit application but does
-not specify a complete dependency list or exact launch command. The
-following is a typical setup for a Python project using Streamlit:
-
-### 1. Clone the repository
-
-``` bash
-git clone <YOUR_REPOSITORY_URL>
-cd <YOUR_REPOSITORY_DIRECTORY>
-```
-
-### 2. Create and activate a virtual environment
-
-``` bash
-python3 -m venv .venv
-source .venv/bin/activate
-```
-
-### 3. Install dependencies
-
-If the repository contains a `requirements.txt`:
-
-``` bash
-pip install -r requirements.txt
-```
-
-Otherwise, install the dependencies required by the actual source files.
-The dashboard described in the report uses Streamlit and Plotly; the
-workload and simulation components may require additional packages.
-
-### 4. Launch the dashboard
-
-Run the command from the directory containing the Streamlit entry-point
-file:
-
-``` bash
-streamlit run app.py
-```
-
-If your repository keeps the dashboard in a subdirectory, use its actual
-path instead (for example, `streamlit run demo/app.py`).
 
 ## Key Findings
 
